@@ -1,0 +1,204 @@
+import sys
+import mysql.connector
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QVBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QMessageBox,
+    QDialog,
+)
+from PySide6.QtCore import Qt
+
+DB_CONFIG = {
+    "host": "localhost",
+    "user": "root",
+    "password": "Lbhtrnjh_4231",
+    "database": "cafeteria_db",
+    "port": 3305,
+}
+
+# Только визуальные изменения в стилях
+STYLE = """QMainWindow, QWidget, QDialog { 
+    background: #f8f9fa; 
+    color: #212529; 
+    font-family: 'Segoe UI', Arial;
+}
+QLabel { 
+    color: #2c3e50; 
+    font-weight: 500;
+}
+QPushButton { 
+    background: #2980b9; 
+    color: white; 
+    border: none; 
+    border-radius: 6px; 
+    padding: 12px 20px; 
+    font-weight: 600;
+    font-size: 14px;
+}
+QPushButton:hover { 
+    background: #3498db; 
+}
+QLineEdit { 
+    border: 2px solid #bdc3c7; 
+    border-radius: 6px; 
+    padding: 10px; 
+    background: white; 
+    color: #2c3e50;
+    font-size: 14px;
+}
+QLineEdit:focus { 
+    border-color: #2980b9; 
+}
+"""
+
+
+class LoginDialog(QDialog):
+    """Окно авторизации"""
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("🔐 Авторизация в системе")
+        self.setFixedSize(400, 280)  # Немного увеличил размер
+        self.setStyleSheet(STYLE)
+        
+        layout = QVBoxLayout(self)
+        layout.setSpacing(15)
+        layout.setContentsMargins(30, 30, 30, 30)
+        
+        # Заголовок с иконкой
+        title_label = QLabel("<h2 style='color: #2980b9; margin-bottom: 20px;'>Вход в систему кафетерия</h2>")
+        title_label.setAlignment(Qt.AlignCenter)
+        layout.addWidget(title_label)
+        
+        layout.addWidget(QLabel("<b>Имя пользователя:</b>"))
+        self.login_input = QLineEdit()
+        self.login_input.setPlaceholderText("Введите ваш логин")
+        self.login_input.setMinimumHeight(40)
+        layout.addWidget(self.login_input)
+        
+        layout.addWidget(QLabel("<b>Пароль:</b>"))
+        self.password_input = QLineEdit()
+        self.password_input.setPlaceholderText("Введите ваш пароль")
+        self.password_input.setEchoMode(QLineEdit.Password)
+        self.password_input.setMinimumHeight(40)
+        layout.addWidget(self.password_input)
+        
+        # Добавим отступ
+        layout.addSpacing(10)
+        
+        self.login_btn = QPushButton("Войти в систему →")
+        self.login_btn.clicked.connect(self.check_login)
+        self.login_btn.setMinimumHeight(45)
+        layout.addWidget(self.login_btn)
+        
+        # Информация внизу
+        info_label = QLabel("<small><i>Для доступа используйте: admin / 123</i></small>")
+        info_label.setAlignment(Qt.AlignCenter)
+        info_label.setStyleSheet("color: #7f8c8d; margin-top: 15px;")
+        layout.addWidget(info_label)
+
+    def check_login(self):
+        login = self.login_input.text().strip()
+        password = self.password_input.text()
+
+        if not login or not password:
+            QMessageBox.warning(self, "Неполные данные", "Пожалуйста, заполните все поля для входа!")
+            return
+
+        if login == "admin" and password == "123":
+            self.accept()
+        else:
+            QMessageBox.critical(self, "Ошибка входа", "Неверные учетные данные. Попробуйте снова.")
+
+
+class DB:
+    def __init__(self):
+        try:
+            self.conn = mysql.connector.connect(**DB_CONFIG)
+        except:
+            self.conn = None
+
+    def query(self, sql, params=()):
+        if not self.conn:
+            return []
+        cur = self.conn.cursor(dictionary=True)
+        cur.execute(sql, params)
+        result = cur.fetchall()
+        cur.close()
+        return result
+
+    def execute(self, sql, params=()):
+        if not self.conn:
+            return None
+        cur = self.conn.cursor()
+        cur.execute(sql, params)
+        self.conn.commit()
+        lid = cur.lastrowid
+        cur.close()
+        return lid
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("🍽️ Система управления кафетерием")
+        self.setGeometry(80, 60, 1250, 750)  # Изменил размеры и положение
+        self.setStyleSheet(STYLE)
+
+        self.db = DB()
+
+        # Главное меню с улучшенным оформлением
+        central_widget = QWidget()
+        layout = QVBoxLayout(central_widget)
+        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setSpacing(25)
+        
+        # Заголовок с иконкой
+        title_label = QLabel("<h1 style='color: #2980b9; border-bottom: 2px solid #3498db; padding-bottom: 15px;'>📊 Панель управления кафетерием</h1>")
+        title_label.setAlignment(Qt.AlignCenter)
+        layout.addWidget(title_label)
+        
+        # Информационный блок
+        info_widget = QWidget()
+        info_layout = QVBoxLayout(info_widget)
+        info_layout.setSpacing(15)
+        
+        info_text = QLabel(
+            "<div style='background: white; padding: 25px; border-radius: 8px; border-left: 4px solid #2980b9;'>"
+            "<h3 style='color: #2c3e50; margin-top: 0;'>Добро пожаловать!</h3>"
+            "<p style='color: #34495e; line-height: 1.6;'>"
+            "Вы успешно вошли в систему управления кафетерием. "
+            "Здесь вы можете управлять заказами, меню и другими аспектами работы заведения."
+            "</p>"
+            "</div>"
+        )
+        info_layout.addWidget(info_text)
+        
+        layout.addWidget(info_widget)
+        layout.addStretch()
+        
+        # Кнопка внизу (просто для визуала)
+        status_label = QLabel(
+            "<div style='background: #ecf0f1; padding: 15px; border-radius: 6px; text-align: center;'>"
+            "✅ Система активна | 📅 Сегодня: 26.12.2024 | 👤 Пользователь: <b>admin</b>"
+            "</div>"
+        )
+        layout.addWidget(status_label)
+
+        self.setCentralWidget(central_widget)
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    login = LoginDialog()
+    if login.exec() == QDialog.Accepted:
+        window = MainWindow()
+        window.show()
+        sys.exit(app.exec())
+    else:
+        sys.exit(0)
